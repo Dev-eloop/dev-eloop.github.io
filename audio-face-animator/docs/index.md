@@ -1,10 +1,10 @@
 ---
 layout: doc
 title: Audio Face Animator documentation
-description: Complete documentation for Audio Face Animator — the Unity plugin that generates ARKit facial animation from audio on your own machine, using the NVIDIA Audio2Face-3D SDK. Setup, character mapping, emotions, eyes and blinking, the scripting API and troubleshooting.
+description: Complete documentation for Audio Face Animator — the Unity plugin that generates ARKit facial animation from audio on your own machine, using the NVIDIA Audio2Face-3D SDK. Setup, character mapping, emotions, eyes and blinking, real-time streaming lip sync, the scripting API and troubleshooting.
 parent: Audio Face Animator
 parent_url: /audio-face-animator/
-updated: 2026-09-30
+updated: 2026-11-30
 nav_blurb: generate lip-sync and facial animation for a Unity character from an audio file, with NVIDIA Audio2Face
 store:
   - url: https://assetstore.unity.com/packages/slug/383624
@@ -22,6 +22,11 @@ eye bones, and the character **blinks** on its own. Individual ARKit shapes can
 drive **several blendshapes or a bone**, so rigs whose jaw is a bone are
 supported too.
 
+Animation can be generated from a complete clip and baked into an
+AnimationClip, or — in the full version — follow a voice
+[as it streams in](#streaming) from a text-to-speech service, a network voice
+chat or the microphone.
+
 Use [preflight](#preflight-check) to check the selected backend before generating.
 CPU checks do not require an NVIDIA GPU or build a TensorRT engine.
 
@@ -37,7 +42,7 @@ CPU checks do not require an NVIDIA GPU or build a TensorRT engine.
 | **NVIDIA GPU driver** | GPU backend only: recent enough for CUDA 12.9; version 576 or newer recommended |
 | **TensorRT** | GPU backend only: separate TensorRT 10.16.1.11 Windows x64 / CUDA 12.9 installation |
 | **Unity** | 6000.0 or newer |
-| **Disk** | Imported asset: about 1.58 GiB Full / 0.78 GiB Lite, plus a separate copy of model data in StreamingAssets. Allow additional space for Unity's Library, and for TensorRT and its engine when using GPU. |
+| **Disk** | Imported asset: about 1.58 GiB Full / 0.78 GiB Lite, plus a separate copy of model data in StreamingAssets — or, in Full, in a [folder of your choice](#paths). Allow additional space for Unity's Library, and for TensorRT and its engine when using GPU. |
 | **Sample scene UI** | Unity Input System (`com.unity.inputsystem` 1.14.2); Inspector/API generation does not need it |
 
 </div>
@@ -55,19 +60,23 @@ transforms, and never touches materials or shaders.
 | Generation backend | CPU | CPU (default), NVIDIA GPU (optional) |
 | Audio processed per clip | First five seconds | No edition limit |
 | Generation | Windows x64 Editor | Windows x64 Editor and Mono/IL2CPP Player |
+| Real-time streaming (text-to-speech, microphone) | — | CPU and NVIDIA GPU |
+| Model data and GPU libraries outside the project | — | Included |
 | Baked clip playback | Any Unity Player | Any Unity Player |
 | Characters, emotions, eyes, custom rigs | Included | Included |
+| Fade in / fade out, generating ahead | Included | Included |
 
 </div>
 
-The Lite version has three generation limitations:
+The Lite version has four generation limitations:
 
 - **CPU is the only backend.** Full also offers NVIDIA GPU.
 - **Generation uses only the first five seconds of audio.**
 - **Generation works in the Unity Editor only.** Baked AnimationClips still play in Player builds.
+- **No streaming.** Lite generates from complete clips only.
 
-Everything else — mapping, emotions, eyes, blinking, AnimationClip export — is
-the same in both.
+Everything else — mapping, emotions, eyes, blinking, fades, generating lines
+ahead, AnimationClip export — is the same in both.
 
 ![Lite Face Animator with CPU selected, CPU readiness, and the orange banner explaining the five-second and Editor-only generation limits](/audio-face-animator/docs/img/face-animator-lite.png){: width="625" height="658"}
 
@@ -84,7 +93,8 @@ sample scene. Full users who explicitly select NVIDIA GPU must also prepare a
 TensorRT engine for their GPU.
 
 Both editions add *Preflight Check*, *Sync StreamingAssets* and *Documentation*
-under **Tools → AudioFaceAnimator**. Full also adds *Setup TensorRT Engine*.
+under **Tools → AudioFaceAnimator**. Full also adds *Setup TensorRT Engine* and
+[*Paths*](#paths).
 
 ### Preflight check
 {: #preflight-check}
@@ -168,8 +178,14 @@ are included in the asset; CUDA DLLs are bundled.
 5. Press **Check Installation** in the setup window. Resolve any reported
    missing, incompatible or conflicting files before building the engine.
 
-The plugin does not download dependencies or edit `PATH` for you. Python, pip
-and a separate CUDA Toolkit are not required. Once installed, generation runs offline.
+Instead of steps 3 and 4, you can choose the `bin` folder under **TensorRT** in
+**Tools → AudioFaceAnimator → [Paths](#paths)** and press **Save**. The `PATH`
+search is then skipped and Unity and Hub need no restart.
+
+The plugin does not download dependencies and never changes the saved Windows
+`PATH`; with a TensorRT folder set in *Paths* it adds that folder to the running
+process only. Python, pip and a separate CUDA Toolkit are not required. Once
+installed, generation runs offline.
 
 ![TensorRT setup with Manual installation instructions expanded, including the required version, PATH setup, restart and installation check](/audio-face-animator/docs/img/tensorrt-installation.png){: width="522" height="412"}
 
@@ -311,7 +327,7 @@ Keep **CPU** selected in *Generation > Backend*. Full can explicitly choose
 **NVIDIA GPU**; Lite offers CPU only. An older Lite scene saved with NVIDIA GPU
 selected must be switched to CPU. Then **enter Play mode** — outside it the inspector says so and **Generate** is
 disabled — press **Generate**, and press **Play** to preview the result. **Stop**
-ends it early and resets the face to neutral. Generation runs on a background
+ends it early and blends the face back to neutral. Generation runs on a background
 thread, so the Editor stays usable.
 
 The first CPU generation loads the ONNX model. The sample scene's **Prewarm**
@@ -319,6 +335,27 @@ button can do that ahead of time; **Release CPU** frees the shared context
 after queued generation finishes. Completed animations remain playable. NVIDIA GPU in
 Full may build a TensorRT engine on its first run. Changing the AudioClip or
 other generation inputs invalidates the generated result; generate again.
+
+### Fade in and fade out
+{: #transitions}
+
+A line starts and ends with a blend instead of a cut. The **Transitions**
+section of the Face Animator sets both:
+
+<div class="table-scroll" markdown="1">
+
+| Field | Default | What it does |
+|---|---|---|
+| **Fade In Duration** | 0.2 s | Blends from whatever pose the face holds into the animation when playback or a stream starts |
+| **Fade Out Duration** | 0.3 s | Blends back to rest after **Stop**, at the end of the clip and at the end of a stream |
+
+</div>
+
+Blendshapes, mapped bones, the procedural blink and the eye rotations all follow
+the same curve. Starting a line during a fade-out, or while another line still
+plays, crossfades from the current pose. Set a duration to 0 for the old instant
+behaviour. Only the face is blended — the audio still stops at once. Unlike the
+other fields, changing the two durations does not discard generated animation.
 
 ### Saving an AnimationClip
 
@@ -367,8 +404,9 @@ signature warning from this Editor; it does not demonstrate a clean signature ch
 Generation through the Face Animator Inspector or API works independently of
 this sample UI dependency.
 
-Generation processes a complete audio clip. Streaming audio generation is not
-supported. CPU and GPU use different solvers, so their facial poses can differ.
+CPU and GPU use different solvers, so their facial poses can differ. Full also
+ships a second sample, `Scenes/AudioFaceStreaming.unity`, described under
+[Streaming](#streaming).
 
 ## Emotions
 
@@ -590,7 +628,12 @@ not start a second generation while one is running.
 | `bool OverrideModelConfig { get; set; }` / `ModelConfig Config { get; }` | Whether the solver parameters are sent, and the values themselves. |
 | `void ResetModelConfigToDefaults()` | Reloads `model_config_<Model>.json` into `Config`. |
 | `Task GenerateAsync()` | Generates on a background thread. Await it. |
-| `void Play()` / `void Stop()` | Play the animation with its audio; stop and reset to neutral. |
+| `Task<AnimationData> GenerateAsync(AudioClip clip, CancellationToken token = default)` | Generates for `clip` with the component's settings and returns the result without storing it or stopping playback. `null` on failure or cancellation. See [Generating lines ahead](#generate-ahead). |
+| `void Play()` / `void Stop()` | Play the animation with its audio, fading in; stop and fade back to neutral. |
+| `void Play(AudioClip clip, AnimationData data)` | Plays previously generated data without generating again. |
+| `bool SetAnimationData(AudioClip clip, AnimationData data)` | Assigns previously generated data without playing it; `false` and a log on invalid input. |
+| `void Stop(float fadeOutSeconds)` | Stops with a one-off fade-out length; 0 snaps to rest. |
+| `float FadeInDuration` / `float FadeOutDuration` | The [transition](#transitions) lengths, in seconds. |
 | `AnimationClip CreateAnimationClip(string name = "")` | Builds a clip from the current animation, or `null` if nothing was generated. It returns the clip; saving the asset is the caller's job. |
 | `bool IsGenerating` / `bool HasAnimationData` / `bool IsPlaying` | State, for driving your own UI. |
 
@@ -609,11 +652,57 @@ if (clip != null)
 `FaceAnimator` adds an `AudioSource` in `Awake` if the object has none, so a
 character instantiated at runtime needs no extra setup for playback.
 
+### Generating lines ahead
+{: #generate-ahead}
+
+For a queue of voice lines — text-to-speech replies, for example — generate the
+next lines while the current one plays, keep the results in memory, and start
+each line with no generation delay:
+
+```csharp
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using DevEloop.AudioFaceAnimator;
+using UnityEngine;
+
+public class FaceLineQueue : MonoBehaviour
+{
+    public FaceAnimator faceAnimator;
+
+    private readonly Queue<(AudioClip clip, AnimationData data)> ready = new Queue<(AudioClip, AnimationData)>();
+
+    public async Task AddAsync(AudioClip clip)
+    {
+        AnimationData data = await faceAnimator.GenerateAsync(clip, destroyCancellationToken);
+        if (data != null)
+            ready.Enqueue((clip, data));
+    }
+
+    private void Update()
+    {
+        if (faceAnimator.IsPlaying || ready.Count == 0)
+            return;
+        var next = ready.Dequeue();
+        faceAnimator.Play(next.clip, next.data);
+    }
+}
+```
+
+`GenerateAsync(clip)` uses the component's current model, backend, model config
+and emotion preset. It does not stop the line that is playing or change the
+assigned clip, and several calls may be in flight — they run one after another.
+Call it from the main thread. The returned `AnimationData` is not tied to the
+component: keep it as long as you like and play it any number of times. Generate
+with the same **Model Type** the line will play with, since the data carries that
+model's speaking style.
+
+Lite supports this in the Editor, with each line capped at its first five seconds.
+
 ### Shipping a standalone build
 
 Run **Sync StreamingAssets** before building — the plugin reads
-`Application.streamingAssetsPath`, and the copy inside the package folder is a
-source, not what ships. Include `audio2face-cpu.dll`, `onnxruntime.dll` and
+`Application.streamingAssetsPath` unless you [moved the model data](#paths), and
+the copy inside the package folder is a source, not what ships. Include `audio2face-cpu.dll`, `onnxruntime.dll` and
 the model files for CPU. Full also includes its NVIDIA GPU DLLs. Check the
 Windows x64 plugin importers and the built Player's `Plugins/x86_64` directory.
 
@@ -639,9 +728,10 @@ playable; a later generation loads the context again. CPU runs on machines
 without NVIDIA GPU, CUDA or TensorRT.
 
 The engine advice below applies only when Full explicitly selects NVIDIA GPU.
-Each target machine also needs the [external TensorRT installation](#2-setup-tensorrt-engine).
-For version 2.0.0, keep the GPU Player and model paths ASCII-only: a GPU native
-crash was reproduced with a path containing Unicode characters.
+Each target machine also needs the [external TensorRT installation](#2-setup-tensorrt-engine),
+found through `PATH` or the player's [Paths](#paths) file.
+Keep the GPU Player and model paths ASCII-only: a GPU native crash was
+reproduced with a path containing Unicode characters. CPU is not affected.
 
 **Keep `network.onnx` in StreamingAssets and let the first generation call build
 an engine on each player's machine.** Your players' GPUs are not yours, and the
@@ -706,6 +796,158 @@ the build. Generate in the Editor, save AnimationClips, and leave the plugin's
 StreamingAssets out — the clips carry no dependency on it, and local inference is
 not small.
 
+### Keeping model data outside the project (Full)
+{: #paths}
+
+The model data is about 1.4 GB and the bundled CUDA DLLs are larger still, which
+is too much for many Git repositories, or you may prefer to deploy them next to
+the build rather than inside it. **Tools → AudioFaceAnimator → Paths** sets where
+the plugin reads them from:
+
+- **Model data** — the 24 model files. **Copy Model Files Here** fills the chosen
+  folder; afterwards delete `Assets/StreamingAssets/DevEloop/AudioFaceAnimator`
+  so the build does not carry a second copy.
+- **CUDA DLLs** (NVIDIA GPU) — move `cudart64_12.dll`, `cublas64_12.dll`,
+  `cublasLt64_12.dll` and `curand64_10.dll` with their `.meta` files out of
+  `Assets/DevEloop/AudioFaceAnimator/Plugins`. Leave the other DLLs where they are.
+- **TensorRT** (NVIDIA GPU) — the `bin` folder of TensorRT 10.16.1.11. Empty
+  searches the Windows `PATH`.
+
+Each row has **Browse...** and **Default** buttons and a status line saying
+whether the expected files are there. The **Editor** tab applies in the Editor
+and Play mode, with relative paths resolved against the project folder. The
+**Player build** tab is written next to every Windows build's `.exe` as
+`AudioFaceAnimatorPaths.json`, with relative paths resolved against the `.exe`
+folder — edit that file on a target machine whose folders differ. **Save** writes
+`ProjectSettings/AudioFaceAnimatorPaths.json`; commit it to share the paths with
+your team. `%VARIABLES%` are expanded in both tabs.
+
+To set the folders from your own configuration, assign them from a script that
+runs before anything generates. A script's value takes precedence over the
+window, which shows a warning on any row it overrides:
+
+```csharp
+using DevEloop.AudioFaceAnimator;
+using UnityEngine;
+
+public static class AudioFacePathSetup
+{
+#if UNITY_EDITOR
+    [UnityEditor.InitializeOnLoadMethod]
+#endif
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void Apply()
+    {
+        AudioFacePaths.ModelDirectory = @"D:\AudioFaceData\Model";
+        AudioFacePaths.CudaDirectory = @"D:\AudioFaceData\Cuda";
+        AudioFacePaths.TensorRtDirectory = @"C:\Tools\TensorRT-10.16.1.11\bin";
+    }
+}
+```
+
+Set the CUDA and TensorRT folders before the first NVIDIA GPU generation,
+preflight or **Setup TensorRT Engine** check: once those DLLs are loaded, a
+different folder takes effect only after Unity or the player restarts. The model
+folder can change between generations. The per-GPU engine cache stays under
+`persistentDataPath`.
+
+## Streaming speech as it arrives (Full)
+{: #streaming}
+
+Streaming animates a voice the game receives in pieces — a text-to-speech
+service, a networked voice chat, a microphone — without waiting for the complete
+clip. It runs on CPU or NVIDIA GPU, whichever the Face Animator's **Backend**
+selects, with the same requirements as generating a clip on that backend.
+
+[![The streaming sample scene: Claire speaking with a joyful expression while a clip is streamed as simulated text-to-speech on CPU, with the stream status, delivery speed, chunk size and prebuffer controls on the left](/audio-face-animator/docs/img/streaming-sample-scene.png){: width="1920" height="1080"}](/audio-face-animator/docs/img/streaming-sample-scene.png)
+
+What to expect:
+
+- **The animation is the same as generating the whole clip** on that backend.
+  Pushing audio in pieces changes when frames appear, never what they are, so
+  there are no seams between chunks.
+- **The face trails the voice by about 0.5–1.1 s.** The model reads one-second
+  windows of audio, which sets the delay; it is not a setting.
+- **The machine must run the model faster than real time.** On an i7-12700H CPU a
+  stream took 0.75 of real time; on an RTX 4070 Laptop GPU 0.04–0.12, enough for
+  several characters at once. One worker serves every stream and every clip
+  generation in turn, so two streaming characters need twice the time.
+
+### Streaming from code
+
+```csharp
+using DevEloop.AudioFaceAnimator;
+using UnityEngine;
+
+public class StreamingSpeaker : MonoBehaviour
+{
+    public FaceAnimator faceAnimator;
+
+    public void OnSpeechStarted(int sampleRate, int channels)
+    {
+        faceAnimator.BeginStream(sampleRate, channels, AudioStreamMode.PlayAudio);
+    }
+
+    public void OnSpeechChunk(float[] samples)
+    {
+        if (faceAnimator.IsStreaming)
+            faceAnimator.PushAudio(samples);
+    }
+
+    public void OnSpeechEnded()
+    {
+        faceAnimator.EndStream();
+    }
+}
+```
+
+Call these from your voice service's callbacks, on the main thread.
+`PushAudio` takes interleaved float samples in −1…1 at any sample rate.
+`EndStream()` lets the audio play out, then the face fades to rest and
+`StreamCompleted` fires; `StopStream()` aborts at once. Prewarm behind a loading
+step with `await new AnimationGenerator().PrewarmAsync(faceAnimator.Backend)` —
+otherwise the first stream waits about 1.25 s for the CPU model, or about a minute
+for a first-time TensorRT engine build on NVIDIA GPU.
+
+Pick the mode by who plays the sound:
+
+<div class="table-scroll" markdown="1">
+
+| `AudioStreamMode` | Who plays the audio | Result |
+|---|---|---|
+| `PlayAudio` (default) | The Face Animator, from the pushed samples | Exact lip sync. The voice starts once **Stream Prebuffer** seconds of animation are ready (0.5 s by default); if animation falls behind, the audio pauses until it catches up |
+| `Live` | Nobody — a microphone, or a voice already played elsewhere | The face follows the voice with the delay above, and may hold still for a moment a few times per line |
+
+</div>
+
+**Microphone.** Add a **Microphone Stream Source** component, assign the Face
+Animator and leave **Device** empty for the default microphone. It streams in
+`Live` mode while enabled. For a test without a voice service, **Audio Clip
+Stream Source** feeds an AudioClip the way text-to-speech would.
+
+**Emotion.** The Face Animator's Emotion Preset applies to the stream. Pass the
+expected length to `BeginStream` and the preset's segments spread over it as
+over a clip; otherwise its largest segment holds for the whole stream.
+`SetStreamEmotion("joy", 0.8f, 0.25f)` and `ClearStreamEmotion()` blend to a new
+emotion mid-stream — right for a dialogue system that knows the mood line by line.
+
+Streaming produces nothing to bake. To keep a line as an AnimationClip, generate
+it from the complete clip afterwards.
+
+### The streaming sample scene
+
+`Assets/DevEloop/AudioFaceAnimator/Scenes/AudioFaceStreaming.unity` is the place
+to try streaming before writing code. Enter Play mode, choose the backend, press
+**Prewarm**, pick a clip or the microphone, a mode and an emotion, then **Start**.
+The sliders set the delivery speed and chunk size of the simulated text-to-speech
+source and the prebuffer; **Stall source 1 s** pauses delivery to show how
+playback holds and recovers. The panel shows audio received, playback position,
+how far the face trails the audio, stalls and the engine load.
+
+`StreamState`, `StreamStallCount` and `StreamProcessingLoad` give the same
+diagnostics in your own code. A load near or above 1 means the machine cannot keep
+up: close other heavy processes, or stream on NVIDIA GPU.
+
 ## Skills for AI coding assistants
 
 Seven skills ship inside the package, under
@@ -723,7 +965,7 @@ worth checking first.
 | `audio-face-animator-generate-animation` | Generating, previewing and baking an `AnimationClip` |
 | `audio-face-animator-emotions` | Emotion presets — shares, intensity, crossfade |
 | `audio-face-animator-eyes-and-blinking` | Eyes Rotation Mapper, axis calibration, gaze, procedural blinking |
-| `audio-face-animator-runtime-and-shipping` | The scripting API, pre-warming the engine, what a build carries |
+| `audio-face-animator-runtime-and-shipping` | The scripting API, pre-warming the engine, what a build carries, streaming, model data outside the project |
 | `audio-face-animator-troubleshooting` | What each failure means and what to do about it |
 
 </div>
@@ -731,11 +973,6 @@ worth checking first.
 Point your assistant at that folder, or copy the skills into wherever it reads
 them from. They are ordinary Markdown with YAML frontmatter and carry no
 dependency on any particular tool, and both editions ship the same set.
-
-**Version 2.0.0 documentation correction:** some instructions bundled in the
-package still describe TensorRT as included and omit the sample's Input System
-dependency. Follow this page for those requirements: TensorRT is installed
-separately for Full GPU generation, and Input System is needed for the sample UI.
 
 Worth doing because an assistant working from the plugin's name alone will invent
 an API that reads plausibly and does not exist. These describe what is actually
@@ -758,14 +995,15 @@ by a generic one — the first is the useful one.
 | CPU libraries missing or incompatible | Restore the bundled CPU DLL and ONNX Runtime, restart Unity, then select **Checks > CPU** in preflight. No NVIDIA GPU or engine is needed. |
 | TensorRT missing, incompatible, or a builder resource such as `nvinfer_builder_resource_sm86_10.dll` is missing | Install the complete required TensorRT ZIP, add its `bin` to `PATH`, restart Unity and Hub, then press **Check Installation**. See [GPU setup](#2-setup-tensorrt-engine). Re-importing the asset does not install TensorRT. CPU remains available. |
 | Sample scene buttons do not respond, or `EventSystem` has a missing component | Install `com.unity.inputsystem` 1.14.2 through Package Manager. Inspector/API generation does not depend on the sample UI. |
-| A GPU Player crashes from a path containing non-ASCII characters | For 2.0.0, use ASCII-only Player and model paths, or select CPU. |
+| A GPU Player crashes from a path containing non-ASCII characters | Use ASCII-only Player and model paths, or select CPU. |
+| *"Conflicting loaded module"* naming a CUDA or TensorRT DLL | The CUDA or TensorRT folder in [Paths](#paths) was changed after those DLLs had loaded. Restart Unity or the player. |
 | *"No usable CUDA device"* | NVIDIA GPU was selected but no supported device or driver was found. Update the driver or explicitly select CPU in Full. |
 | The Face Animator says the selected backend cannot run | Open the matching preflight check; a CPU failure does not imply a GPU requirement. |
 | The Face Animator shows **"The model files have not been synced yet"** | Run **Tools → AudioFaceAnimator → Sync StreamingAssets** and press **Copy All Files**. Until that finishes there is nothing to read an edition out of either, which is why the banner does not name one. |
 | *"The TensorRT engine … cannot be loaded on this GPU"* | A `network.trt` you supplied was built for a different architecture. Build one via **Setup TensorRT Engine**, or remove the file and let the plugin build from `network.onnx`. |
 | *"… is not a TensorRT engine (N bytes)"* | A `network.trt` did not arrive intact — usually Git LFS storing a pointer instead of the file. Delete it and rebuild. |
 | *"no execution context could be created"* | Not enough free VRAM. Close other GPU-heavy applications. If you enabled the full batch range, rebuild with it off. |
-| *"network.onnx is missing"* or damaged model data | Run **Tools → AudioFaceAnimator → Sync StreamingAssets**. `trt_info.json` exists only in Full for NVIDIA GPU. |
+| *"network.onnx is missing"* or damaged model data | Run **Tools → AudioFaceAnimator → Sync StreamingAssets**. If you set a model folder in [Paths](#paths), check that folder exists on this machine. `trt_info.json` exists only in Full for NVIDIA GPU. |
 | The engine build fails or is very slow | Building needs several GB of free VRAM and disk. Close other GPU applications; the console shows what TensorRT reported. |
 | The Sync window opens on every Editor start | Files still differ, usually because the sync was cancelled. Press **Copy All Files** and let it finish. |
 | The engine rebuilds after a driver or plugin update | Expected: the cache key is the GPU signature plus a fingerprint of `network.onnx`. |
@@ -795,6 +1033,22 @@ by a generic one — the first is the useful one.
 | *"has no captured rest pose"* | A bone was assigned while posed. Return the rig to rest and press **Re-capture rest**. |
 | The face is stuck in an expression in the Editor | A row's **Preview** slider or the eyes preview is still active. Collapse the row, press **Stop preview**, or select another object. |
 | *"Invalid Path — Please save inside the Assets folder"* | The save panel pointed outside the project. |
+| The face snaps instead of blending at the start or end of a line | **Fade In Duration** or **Fade Out Duration** is 0 in the [Transitions](#transitions) section. |
+
+</div>
+
+### Streaming
+{: #troubleshooting-streaming}
+
+<div class="table-scroll" markdown="1">
+
+| Symptom | Cause and fix |
+|---|---|
+| The voice pauses mid-line, or `StreamStallCount` rises | The machine runs the model slower than real time — check `StreamProcessingLoad`. Close other heavy processes, stream fewer characters at once, or switch to NVIDIA GPU. |
+| In `Live` mode the face holds still briefly a few times per line | A known limitation of `Live` with the default prebuffer, not a slow machine. `PlayAudio` does not do this. |
+| The first stream starts late | Prewarm the backend behind a loading step. On NVIDIA GPU each stream also loads its engine, about 1 s. |
+| *"Enable FaceAnimator before streaming."* | `BeginStream` was called on a disabled component. |
+| *"Call BeginStream before pushing audio."* | Audio arrived before `BeginStream`, or after the stream ended or was stopped. Check `IsStreaming` before `PushAudio`. |
 
 </div>
 

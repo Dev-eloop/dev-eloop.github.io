@@ -58,13 +58,16 @@ transforms, and never touches materials or shaders.
 | Feature | Lite | Full |
 |---|---|---|
 | Generation backend | CPU | CPU (default), NVIDIA GPU (optional) |
+| Offline processing | Included | Included |
 | Audio processed per clip | First five seconds | No edition limit |
 | Generation | Windows x64 Editor | Windows x64 Editor and Mono/IL2CPP Player |
 | Real-time streaming (text-to-speech, microphone) | — | CPU and NVIDIA GPU |
 | Model data and GPU libraries outside the project | — | Included |
+| AnimationClip export | Included | Included |
 | Baked clip playback | Any Unity Player | Any Unity Player |
 | Characters, emotions, eyes, custom rigs | Included | Included |
 | Fade in / fade out, generating ahead | Included | Included |
+| [AI Skills for coding assistants](#skills-for-ai-coding-assistants) | Included | Included |
 
 </div>
 

@@ -1,10 +1,10 @@
 ---
 layout: doc
 title: Audio Face Animator documentation
-description: Complete documentation for Audio Face Animator — the Unity plugin that generates ARKit facial animation from audio on your own machine, using the NVIDIA Audio2Face-3D SDK. Setup, character mapping, emotions, eyes and blinking, real-time streaming lip sync, the scripting API and troubleshooting.
+description: Complete documentation for Audio Face Animator — the Unity plugin that generates ARKit facial animation from audio on your own machine, using the NVIDIA Audio2Face-3D SDK. Setup, character mapping, emotions, eyes and blinking, real-time streaming lip sync, text to speech, the scripting API and troubleshooting.
 parent: Audio Face Animator
 parent_url: /audio-face-animator/
-updated: 2026-11-30
+updated: 2026-12-14
 nav_blurb: generate lip-sync and facial animation for a Unity character from an audio file, with NVIDIA Audio2Face
 store:
   - url: https://assetstore.unity.com/packages/slug/383624
@@ -25,7 +25,9 @@ supported too.
 Animation can be generated from a complete clip and baked into an
 AnimationClip, or — in the full version — follow a voice
 [as it streams in](#streaming) from a text-to-speech service, a network voice
-chat or the microphone.
+chat or the microphone. The full version can also
+[speak typed text](#text-to-speech) through ElevenLabs or another
+text-to-speech service.
 
 Use [preflight](#preflight-check) to check the selected backend before generating.
 CPU checks do not require an NVIDIA GPU or build a TensorRT engine.
@@ -44,6 +46,7 @@ CPU checks do not require an NVIDIA GPU or build a TensorRT engine.
 | **Unity** | 6000.0 or newer |
 | **Disk** | Imported asset: about 1.58 GiB Full / 0.78 GiB Lite, plus a separate copy of model data in StreamingAssets — or, in Full, in a [folder of your choice](#paths). Allow additional space for Unity's Library, and for TensorRT and its engine when using GPU. |
 | **Sample scene UI** | Unity Input System (`com.unity.inputsystem` 1.14.2); Inspector/API generation does not need it |
+| **Text-to-speech sample** | Full only: an internet connection and your own ElevenLabs account and API key. ElevenLabs bills its usage. |
 
 </div>
 
@@ -62,6 +65,7 @@ transforms, and never touches materials or shaders.
 | Audio processed per clip | First five seconds | No edition limit |
 | Generation | Windows x64 Editor | Windows x64 Editor and Mono/IL2CPP Player |
 | Real-time streaming (text-to-speech, microphone) | — | CPU and NVIDIA GPU |
+| Text-to-speech integration (ElevenLabs sample, other services) | — | Included |
 | Model data and GPU libraries outside the project | — | Included |
 | AnimationClip export | Included | Included |
 | Baked clip playback | Any Unity Player | Any Unity Player |
@@ -76,7 +80,7 @@ The Lite version has four generation limitations:
 - **CPU is the only backend.** Full also offers NVIDIA GPU.
 - **Generation uses only the first five seconds of audio.**
 - **Generation works in the Unity Editor only.** Baked AnimationClips still play in Player builds.
-- **No streaming.** Lite generates from complete clips only.
+- **No streaming or text to speech.** Lite generates from complete clips only.
 
 Everything else — mapping, emotions, eyes, blinking, fades, generating lines
 ahead, AnimationClip export — is the same in both.
@@ -408,8 +412,9 @@ Generation through the Face Animator Inspector or API works independently of
 this sample UI dependency.
 
 CPU and GPU use different solvers, so their facial poses can differ. Full also
-ships a second sample, `Scenes/AudioFaceStreaming.unity`, described under
-[Streaming](#streaming).
+ships two more samples: `Scenes/AudioFaceStreaming.unity`, described under
+[Streaming](#streaming), and `Scenes/AudioFaceTextToSpeech.unity`, described
+under [Text to speech](#text-to-speech).
 
 ## Emotions
 
@@ -461,8 +466,11 @@ The available emotions come from the model, and are listed in `network_info.json
 **amazement**, **anger**, **cheekiness**, **disgust**, **fear**, **grief**,
 **joy**, **outofbreath**, **pain** and **sadness**. A segment carries one emotion
 at a time; an emotional rise and fall is built from several segments, as `fear`
-is above. Four ready-made presets ship in
-`Assets/DevEloop/AudioFaceAnimator/EmotionPresets/`.
+is above. Five ready-made presets ship in
+`Assets/DevEloop/AudioFaceAnimator/EmotionPresets/`, each timed to one of the
+sample clips: `IntroEmotionPreset` for `male_intro`, `FemaleIntroEmotionPreset`
+for `female_intro`, `Intro5sEmotionPreset` for the five-second intros, and
+`HappyEmotionPreset` and `AngryEmotionPreset` for the `_happy` and `_angry` takes.
 
 Emotions are a **generation-time** input, so assign the preset before generating:
 
@@ -951,6 +959,127 @@ how far the face trails the audio, stalls and the engine load.
 diagnostics in your own code. A load near or above 1 means the machine cannot keep
 up: close other heavy processes, or stream on NVIDIA GPU.
 
+## Text to speech (Full)
+{: #text-to-speech}
+
+Type a line, and the character speaks it: the text goes to a text-to-speech
+service, and the voice is [streamed](#streaming) into the Face Animator as it
+comes back, with the lips in exact sync. The plugin does not synthesize speech
+itself — you choose the service and pay for it. Three pieces ship:
+
+- **Text To Speech Source**, a component that sends text to a provider and
+  streams the voice into the Face Animator.
+- **Tts Provider**, the base every service plugs in through, and **Http Pcm Tts
+  Provider**, a ready base for services that return raw 16-bit PCM over HTTP.
+- **ElevenLabs Tts Provider**, a sample provider, and the sample scene that uses it.
+
+[![The text-to-speech sample scene: James speaking a typed line with a joyful expression on CPU, with the text box, emotion, prebuffer, Prewarm CPU, Speak and Stop controls on the left and the time to first audio at the top](/audio-face-animator/docs/img/text-to-speech-sample-scene.png){: width="1920" height="1080"}](/audio-face-animator/docs/img/text-to-speech-sample-scene.png)
+
+### Trying the ElevenLabs sample
+
+1. Create an API key in your [ElevenLabs account](https://elevenlabs.io/app/api/api-keys).
+2. Open `Assets/DevEloop/AudioFaceAnimator/Scenes/AudioFaceTextToSpeech.unity`,
+   select the **TextToSpeech** object and paste the key into **API Key**.
+3. Press **Load Voices** and choose a **Voice**. With none chosen, the first
+   voice on your account is used.
+4. Enter Play mode, press **Prewarm**, type a line and press **Speak**.
+
+The voice starts about a second after ElevenLabs sends its first audio. The
+panel shows how long that took.
+
+**The key is saved in the scene.** That suits a demo, not a game: a build made
+from the scene carries the key, and anyone with the build can extract it. Do not
+ship the sample scene or commit it to a public repository. For a shipped game,
+write a provider that calls your own server, which holds the key.
+
+### Speaking from code
+
+Put **Text To Speech Source** and a provider on the object with the Face
+Animator; both fields fill in when the component is added.
+
+```csharp
+using DevEloop.AudioFaceAnimator;
+using UnityEngine;
+
+public class NpcVoice : MonoBehaviour
+{
+    public TextToSpeechSource speech;
+
+    private void OnEnable()
+    {
+        speech.SpeechFinished += OnFinished;
+        speech.SpeechFailed += OnFailed;
+    }
+
+    private void OnDisable()
+    {
+        speech.SpeechFinished -= OnFinished;
+        speech.SpeechFailed -= OnFailed;
+    }
+
+    public void Say(string line) => speech.Speak(line);
+
+    private void OnFinished() => Debug.Log("Line finished.");
+
+    private void OnFailed(string error) => Debug.LogWarning(error);
+}
+```
+
+`Speak` while a line plays replaces it; `Stop()` aborts both the request and
+the voice. Problems with the service, the network or the stream arrive through
+`SpeechFailed` as a readable message, not as exceptions. `SpeechStarted` fires
+when the voice begins — the place to call `SetStreamEmotion` for the whole line.
+The stream uses the Face Animator's backend, prebuffer and fades, so prewarm the
+backend before the first line, as for any stream.
+
+### Connecting another service
+
+Write a provider and assign it to the source's **Provider** field; nothing else
+changes. If the service — or your own server — returns raw 16-bit
+little-endian PCM over HTTP, derive from `HttpPcmTtsProvider`, give the sample
+rate and build the request:
+
+```csharp
+using System;
+using System.Text;
+using DevEloop.AudioFaceAnimator;
+using UnityEngine;
+using UnityEngine.Networking;
+
+public class MyServerTtsProvider : HttpPcmTtsProvider
+{
+    [SerializeField] private string url = "https://example.com/tts";
+
+    protected override int SampleRate => 24000;
+
+    protected override UnityWebRequest CreateRequest(string text)
+    {
+        byte[] body = Encoding.UTF8.GetBytes(JsonUtility.ToJson(new Body { text = text }));
+        var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST);
+        request.uploadHandler = new UploadHandlerRaw(body);
+        request.SetRequestHeader("Content-Type", "application/json");
+        return request;
+    }
+
+    [Serializable]
+    private class Body
+    {
+        public string text;
+    }
+}
+```
+
+The base class decodes the audio as it arrives, turns HTTP and network errors
+into readable failures, and cancels the request when the line is stopped.
+
+For anything else — audio inside JSON, compressed audio, a WebSocket, an SDK with
+its own callbacks, an on-device speech engine — derive from `TtsProvider` and
+implement `SynthesizeAsync(text, sink, token)`: call `sink.Begin(sampleRate,
+channels)` once, `sink.Write(samples, offset, count)` with interleaved float
+samples in −1…1, then `sink.End()`. The sink accepts calls from any thread. The
+plugin does not decode MP3 or other compressed formats, so decode before
+writing, and throw `TtsException` for a failure the user should read.
+
 ## Skills for AI coding assistants
 
 Seven skills ship inside the package, under
@@ -968,7 +1097,7 @@ worth checking first.
 | `audio-face-animator-generate-animation` | Generating, previewing and baking an `AnimationClip` |
 | `audio-face-animator-emotions` | Emotion presets — shares, intensity, crossfade |
 | `audio-face-animator-eyes-and-blinking` | Eyes Rotation Mapper, axis calibration, gaze, procedural blinking |
-| `audio-face-animator-runtime-and-shipping` | The scripting API, pre-warming the engine, what a build carries, streaming, model data outside the project |
+| `audio-face-animator-runtime-and-shipping` | The scripting API, pre-warming the engine, what a build carries, streaming, text to speech, model data outside the project |
 | `audio-face-animator-troubleshooting` | What each failure means and what to do about it |
 
 </div>
@@ -1052,6 +1181,22 @@ by a generic one — the first is the useful one.
 | The first stream starts late | Prewarm the backend behind a loading step. On NVIDIA GPU each stream also loads its engine, about 1 s. |
 | *"Enable FaceAnimator before streaming."* | `BeginStream` was called on a disabled component. |
 | *"Call BeginStream before pushing audio."* | Audio arrived before `BeginStream`, or after the stream ended or was stopped. Check `IsStreaming` before `PushAudio`. |
+
+</div>
+
+### Text to speech
+{: #troubleshooting-text-to-speech}
+
+<div class="table-scroll" markdown="1">
+
+| Symptom | Cause and fix |
+|---|---|
+| *"ElevenLabs answered HTTP 401 … Check the API key"* | The key is wrong, revoked or lacks text-to-speech permission. Create a new key and paste it into **API Key**. |
+| The error mentions the voice, or HTTP 404 | The chosen voice is not available to your account. Press **Load Voices** and pick another, or clear the voice to use the first one. |
+| HTTP 429, or a quota or credits message | Your ElevenLabs plan ran out of characters or concurrent requests. Wait or upgrade the plan; the plugin does not retry. |
+| *"The text-to-speech service answered with text/html instead of …"*, often quoting an "Access restricted" page | A proxy, captive portal, firewall or regional restriction answered instead of the service. Open the provider's base URL in a browser on the same machine to see which. |
+| *"Could not reach the text-to-speech service"* | No network, or a proxy or firewall blocks the service. |
+| Neither face nor voice starts, and the error says the face stream stopped | The stream was refused or stopped: the Lite edition, a backend that is not ready, or another `Play` or `BeginStream` on the same Face Animator. Read the Console line above it. |
 
 </div>
 

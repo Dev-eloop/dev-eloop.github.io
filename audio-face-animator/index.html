@@ -4,13 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>NVIDIA Audio2Face in Unity — Audio Face Animator | DevEloop</title>
-  <meta name="description" content="Run the NVIDIA Audio2Face model inside Unity. Audio Face Animator generates ARKit blendshape facial animation from audio files, fully offline, in the Editor or at runtime on Windows." />
+  <meta name="description" content="Run the NVIDIA Audio2Face model inside Unity. Audio Face Animator generates ARKit blendshape facial animation from audio files, a live voice stream or text-to-speech, computed locally in the Editor or at runtime on Windows." />
   <link rel="canonical" href="https://dev-eloop.github.io/audio-face-animator/" />
 
   <meta property="og:type" content="product" />
   <meta property="og:site_name" content="DevEloop" />
   <meta property="og:title" content="NVIDIA Audio2Face in Unity — Audio Face Animator" />
-  <meta property="og:description" content="Run the NVIDIA Audio2Face model inside Unity. ARKit blendshape facial animation from audio files, fully offline, in the Editor or at runtime." />
+  <meta property="og:description" content="Run the NVIDIA Audio2Face model inside Unity. ARKit blendshape facial animation from audio files, a live voice stream or text-to-speech, computed locally in the Editor or at runtime." />
   <meta property="og:url" content="https://dev-eloop.github.io/audio-face-animator/" />
   <meta property="og:image" content="https://dev-eloop.github.io/img/383624.webp" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -79,8 +79,9 @@
     <h1>NVIDIA <span class="grad">Audio2Face</span> in Unity</h1>
     <p class="page-lead">
       Audio Face Animator runs the NVIDIA Audio2Face AI model inside Unity. Give it an audio
-      file and it generates synchronised lip-sync and facial expression on ARKit-compatible
-      blendshapes — no manual keyframing, and no internet connection.
+      file — or a voice that is still arriving, from text-to-speech or the microphone — and it
+      generates synchronised lip-sync and facial expression on ARKit-compatible blendshapes.
+      No manual keyframing, and the animation is computed on your machine.
     </p>
     <div class="cta-row">
       <a class="btn btn-primary" href="https://assetstore.unity.com/packages/slug/383624" target="_blank" rel="noopener" data-placement="hero">
@@ -146,13 +147,15 @@
       <ul class="feature-grid">
         <li><b>Animation from audio files</b><span>Point it at a recording and generate a performance — no keyframing pass.</span></li>
         <li><b>NVIDIA Audio2Face</b><span>The real AI model, running locally inside Unity.</span></li>
-        <li><b>Offline generation</b><span>Audio stays on your machine; no cloud service or per-request fees.</span></li>
+        <li><b>Offline generation</b><span>Audio stays on your machine; no cloud service or per-request fees. Text to speech, if you use it, goes through the service you choose.</span></li>
         <li><b>ARKit blendshapes</b><span>Works with the standard ARKit facial rig your character already uses.</span></li>
         <li><b>Saves AnimationClips</b><span>Output is a normal Unity clip — reuse, edit and blend it like any other.</span></li>
         <li><b>Editor and runtime</b><span>Both editions generate in the Editor; Full also generates in Windows x64 Players.</span></li>
         <li><b>Emotions</b><span>Play a line angrily, or move through several moods inside one clip, with ten emotions the model knows.</span></li>
         <li><b>Eyes and blinking</b><span>Gaze driven onto your rig's eye bones, an optional look-at target, and involuntary blinking.</span></li>
         <li><b>Blendshapes or bones</b><span>One ARKit shape can drive several blendshapes, or a bone — so a rig whose jaw is a bone works too.</span></li>
+        <li><b>Real-time streaming</b><span>The face follows a voice as it streams in, from a text-to-speech service, voice chat or the microphone. Full edition.</span></li>
+        <li><b>Text to speech</b><span>Type a line and the character speaks it. An ElevenLabs sample is included, and any other service plugs in through a small provider. Full edition.</span></li>
       </ul>
 
       <h2>First run</h2>
@@ -192,13 +195,14 @@
         <li><b>Unity 6000.0 or newer.</b> The sample UI also needs Input System 1.14.2.</li>
         <li><b>Imported asset size:</b> about 1.58 GiB Full or 0.78 GiB Lite, plus the synced model copy and Unity's Library. GPU use also needs space for TensorRT and its engine.</li>
         <li><b>A character model with ARKit blendshapes.</b></li>
+        <li><b>Text-to-speech sample (Full):</b> an internet connection and your own ElevenLabs account and API key; ElevenLabs bills its usage.</li>
       </ul>
 
       <h2>Two editions</h2>
       <div class="edition-grid">
         <div class="panel">
           <h3>Audio Face Animator</h3>
-          <p>CPU by default, optional NVIDIA GPU, and generation in Windows x64 Editor and Players without an edition audio-length limit.</p>
+          <p>CPU by default, optional NVIDIA GPU, and generation in Windows x64 Editor and Players without an edition audio-length limit, plus real-time streaming and text to speech.</p>
           <a class="btn btn-primary" href="https://assetstore.unity.com/packages/slug/383624" target="_blank" rel="noopener" data-placement="editions">
             View on Asset Store
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>
@@ -228,7 +232,7 @@
 
       <h2>Documentation</h2>
       <ul class="doc-links">
-        <li><a href="docs/">Full documentation</a> — setup, preparing your character, emotions, eyes and blinking, generating in the Editor and at runtime, the scripting API, and troubleshooting.</li>
+        <li><a href="docs/">Full documentation</a> — setup, preparing your character, emotions, eyes and blinking, generating in the Editor and at runtime, streaming, text to speech, the scripting API, and troubleshooting.</li>
       </ul>
 
       <p class="back-link">
@@ -316,7 +320,7 @@ addEventListener("load", () => {
   "storageRequirements": "About 1.58 GiB for the imported Full asset, plus synced model data, Unity Library and optional TensorRT/engine files",
   "softwareRequirements": "Unity 6000.0 or newer; Input System 1.14.2 for sample UI; optional NVIDIA GPU requires a suitable driver and separate TensorRT 10.16.1.11 Windows x64 / CUDA 12.9",
   "image": "https://dev-eloop.github.io/img/383624.webp",
-  "description": "A Unity plugin that runs the NVIDIA Audio2Face AI model locally to generate facial animation from audio files, driving ARKit-compatible blendshapes and saving the result as Unity AnimationClips. Works in the Editor and at runtime in Windows Standalone builds, fully offline.",
+  "description": "A Unity plugin that runs the NVIDIA Audio2Face AI model locally to generate facial animation from audio files, driving ARKit-compatible blendshapes and saving the result as Unity AnimationClips. The full edition also animates a voice as it streams in, from a microphone or a text-to-speech service such as ElevenLabs. Works in the Editor and at runtime in Windows Standalone builds; generation runs fully offline.",
   "video": { "@id": "https://dev-eloop.github.io/audio-face-animator/#video-rig" },
   "publisher": {
     "@type": "Organization",
